@@ -2,6 +2,8 @@ import { StatusBar } from 'expo-status-bar';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import * as Haptics from 'expo-haptics';
+import { BlurView } from 'expo-blur';
+import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView,
@@ -22,10 +24,13 @@ const WORLD: Region = { latitude: 35, longitude: 5, latitudeDelta: 60, longitude
 function usePalette() {
   const dark = useColorScheme() === 'dark';
   return dark
-    ? { bg: '#12191C', card: '#1B2428', ink: '#ECEFEE', muted: '#93A1A5', line: '#2B373B', accent: '#F08A5D', accentInk: '#1B1310', fill: 'rgba(240,138,93,0.22)', dot: '#C9D2D4', dark }
-    : { bg: '#F4F2EE', card: '#FFFFFF', ink: '#1E2629', muted: '#5F6B6F', line: '#E2E0DA', accent: '#C2461C', accentInk: '#FFFFFF', fill: 'rgba(194,70,28,0.18)', dot: '#4A575B', dark };
+    ? { bg: '#11161D', card: '#1A212B', ink: '#EEF1F5', muted: '#8E99A8', line: 'rgba(255,255,255,0.10)', accent: '#FF7A45', accentInk: '#FFFFFF', fill: 'rgba(255,122,69,0.20)', stroke: 'rgba(255,122,69,0.55)', dot: 'rgba(230,236,242,0.75)', brand: '#1F3A5F', dark }
+    : { bg: '#F2F4F7', card: '#FFFFFF', ink: '#14202E', muted: '#5D6B7C', line: 'rgba(20,32,46,0.10)', accent: '#E5622A', accentInk: '#FFFFFF', fill: 'rgba(229,98,42,0.16)', stroke: 'rgba(229,98,42,0.55)', dot: 'rgba(31,58,95,0.55)', brand: '#1F3A5F', dark };
 }
 type Pal = ReturnType<typeof usePalette>;
+
+export const flag = (cc: string) =>
+  cc.length === 2 ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 127397 + c.charCodeAt(0))) : '';
 
 const fmtMonth = (d: string) =>
   d ? new Date(d + '-01T12:00:00').toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' }) : '';
@@ -136,33 +141,52 @@ function Main() {
         showsPointsOfInterests={false}
         rotateEnabled={false}
         pitchEnabled={false}
+        mapType="mutedStandard"
+        showsCompass={false}
       >
         {polygons.map((g) => (
-          <Polygon key={g.key} coordinates={g.coords} fillColor={p.fill} strokeColor="transparent" tappable={false} />
+          <Polygon key={g.key} coordinates={g.coords} fillColor={p.fill} strokeColor={p.stroke} strokeWidth={1} tappable={false} />
         ))}
-        {towns.filter((c) => !visitedIds.has(c.id)).map((c) => (
+        {region.latitudeDelta < 25 && towns.filter((c) => !visitedIds.has(c.id)).map((c) => (
           <Marker key={c.id} coordinate={{ latitude: c.lat, longitude: c.lon }} tracksViewChanges={false}
             onPress={(e) => { e.stopPropagation(); setSelected(c); }} anchor={{ x: 0.5, y: 0.5 }}>
-            <View style={[s.dot, { backgroundColor: p.dot, width: c.cap ? 8 : 6, height: c.cap ? 8 : 6 }]} />
+            <View style={[s.dot, { backgroundColor: p.dot, borderColor: p.card, width: c.cap ? 9 : 7, height: c.cap ? 9 : 7 }]} />
           </Marker>
         ))}
         {shownVisits.map((v) => (
           <Marker key={'v' + v.city_id} coordinate={{ latitude: v.lat, longitude: v.lon }} tracksViewChanges={false}
             onPress={(e) => { e.stopPropagation(); setSelected(v); }} anchor={{ x: 0.5, y: 0.5 }}>
-            <View style={[s.pin, { backgroundColor: p.accent, borderColor: p.card }]} />
+            <View style={s.pinWrap}>
+              <View style={[s.pin, { backgroundColor: p.accent }]} />
+              {region.latitudeDelta < 2.5 && (
+                <Text numberOfLines={1} style={[s.pinLabel, { color: p.ink, backgroundColor: p.card }]}>{v.name}</Text>
+              )}
+            </View>
           </Marker>
         ))}
       </MapView>
 
       {/* Header */}
-      <View style={[s.header, { top: insets.top + 8, backgroundColor: p.card, borderColor: p.line }]}>
-        <Text style={[s.brand, { color: p.ink }]}>Voyalis</Text>
-        <View style={s.stats}>
-          <Stat n={visits.length} label="villes" p={p} />
-          <Stat n={countries.length} label="pays" p={p} />
-          <Stat n={Math.round((countries.length / COUNTRIES_TOTAL) * 100)} suffix=" %" label="du monde" p={p} />
+      <BlurView intensity={70} tint={p.dark ? 'systemThickMaterialDark' : 'systemThickMaterialLight'} style={[s.header, { top: insets.top + 8, borderColor: p.line }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={[s.logo, { backgroundColor: p.brand }]}>
+            <Ionicons name="earth" size={22} color="#fff" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[s.brand, { color: p.ink }]}>Voyalis</Text>
+            <Text style={{ color: p.muted, fontSize: 13 }}>
+              <Text style={{ color: p.ink, fontWeight: '700' }}>{visits.length}</Text> villes · <Text style={{ color: p.ink, fontWeight: '700' }}>{countries.length}</Text> pays
+            </Text>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={[s.pct, { color: p.accent }]}>{Math.round((countries.length / COUNTRIES_TOTAL) * 100)} %</Text>
+            <Text style={[s.statL, { color: p.muted }]}>du monde</Text>
+          </View>
         </View>
-      </View>
+        <View style={[s.track, { backgroundColor: p.line }]}>
+          <View style={[s.trackFill, { backgroundColor: p.accent, width: `${Math.max(2, Math.round((countries.length / COUNTRIES_TOTAL) * 100))}%` }]} />
+        </View>
+      </BlurView>
       {!ready && (
         <View style={[s.loading, { top: insets.top + 90, backgroundColor: p.card }]}>
           <ActivityIndicator color={p.accent} />
@@ -174,7 +198,7 @@ function Main() {
       {sel && (
         <CityCard
           key={'city_id' in sel ? sel.city_id : sel.id}
-          item={sel} p={p} bottom={insets.bottom + 84}
+          item={sel} p={p} bottom={insets.bottom + 92}
           onAdd={(c) => add(c)}
           onRemove={(v) => { removeVisit(v.city_id); setSelected(null); say(`Retirée : ${v.name}`, () => restoreVisit(v)); }}
           onClose={() => setSelected(null)}
@@ -192,13 +216,19 @@ function Main() {
         </View>
       )}
 
+      {/* Locate */}
+      {!sel && <Pressable onPress={() => checkHere(true).then((h) => { if (!h) setSheet('account'); })}
+        style={({ pressed }) => [s.fab, { bottom: insets.bottom + 96, backgroundColor: p.accent, opacity: pressed ? 0.8 : 1 }]}>
+        <Ionicons name="navigate" size={22} color={p.accentInk} />
+      </Pressable>}
+
       {/* Bottom bar */}
-      <View style={[s.bar, { bottom: insets.bottom + 12, backgroundColor: p.card, borderColor: p.line }]}>
-        <BarBtn label="Ma ville" p={p} onPress={() => checkHere(true).then((h) => { if (!h) setSheet('account'); })} />
-        <BarBtn label="Liste" p={p} onPress={() => setSheet('list')} />
-        <BarBtn label="Importer" p={p} onPress={() => setSheet('import')} />
-        <BarBtn label="Compte" p={p} onPress={() => setSheet('account')} />
-      </View>
+      <BlurView intensity={70} tint={p.dark ? 'systemThickMaterialDark' : 'systemThickMaterialLight'} style={[s.bar, { bottom: insets.bottom + 12, borderColor: p.line }]}>
+        <BarBtn icon="earth-outline" label="Carte" p={p} active onPress={() => { setSelected(null); map.current?.animateToRegion(WORLD, 800); }} />
+        <BarBtn icon="list-outline" label="Mes villes" p={p} onPress={() => setSheet('list')} />
+        <BarBtn icon="cloud-download-outline" label="Importer" p={p} onPress={() => setSheet('import')} />
+        <BarBtn icon="person-circle-outline" label="Compte" p={p} onPress={() => setSheet('account')} />
+      </BlurView>
 
       <Sheet visible={sheet === 'list'} title="Mes villes" p={p} onClose={() => setSheet(null)}>
         <ListSheet p={p} visits={visits} onPick={(lat, lon, item) => { setSheet(null); setSelected(item); flyTo(lat, lon); }} />
@@ -222,19 +252,20 @@ function Stat({ n, label, p, suffix = '' }: { n: number; label: string; p: Pal; 
   );
 }
 
-function BarBtn({ label, onPress, p }: { label: string; onPress: () => void; p: Pal }) {
+function BarBtn({ icon, label, onPress, p, active }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; p: Pal; active?: boolean }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [s.barBtn, pressed && { opacity: 0.5 }]}>
-      <Text style={{ color: p.ink, fontWeight: '600' }}>{label}</Text>
+      <Ionicons name={icon} size={24} color={active ? p.accent : p.ink} />
+      <Text style={{ color: active ? p.accent : p.muted, fontSize: 11, fontWeight: '600' }}>{label}</Text>
     </Pressable>
   );
 }
 
-function Btn({ label, onPress, p, kind = 'plain', disabled }: { label: string; onPress: () => void; p: Pal; kind?: 'primary' | 'plain' | 'danger' | 'ghost'; disabled?: boolean }) {
+function Btn({ label, onPress, p, kind = 'plain', disabled, wide }: { label: string; onPress: () => void; p: Pal; kind?: 'primary' | 'plain' | 'danger' | 'ghost'; disabled?: boolean; wide?: boolean }) {
   const bg = kind === 'primary' ? p.accent : kind === 'ghost' ? 'transparent' : p.bg;
   const fg = kind === 'primary' ? p.accentInk : kind === 'danger' ? p.accent : kind === 'ghost' ? p.muted : p.ink;
   return (
-    <Pressable disabled={disabled} onPress={onPress} style={({ pressed }) => [s.btn, { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}>
+    <Pressable disabled={disabled} onPress={onPress} style={({ pressed }) => [s.btn, wide && { flex: 1, alignItems: 'center' }, { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}>
       <Text style={{ color: fg, fontWeight: '600' }}>{label}</Text>
     </Pressable>
   );
@@ -249,10 +280,25 @@ function CityCard({ item, p, bottom, onAdd, onRemove, onClose }: {
   const dateOk = date === '' || /^\d{4}-(0[1-9]|1[0-2])$/.test(date);
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'position' : undefined} style={[s.card, { bottom, backgroundColor: p.card, borderColor: p.line }]}>
-      <Text style={[s.cardTitle, { color: p.ink }]}>{item.name}</Text>
-      <Text style={{ color: p.muted, marginBottom: 10 }}>
-        {countryName(item.cc)}{visit ? ` · ${visit.source === 'auto' ? 'détectée automatiquement' : visit.source === 'google-maps' ? 'importée de Google Maps' : 'ajoutée à la main'}` : ''}
-      </Text>
+      <View style={[s.handle, { backgroundColor: p.line }]} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+        <Text style={{ fontSize: 34 }}>{flag(item.cc)}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[s.cardTitle, { color: p.ink }]} numberOfLines={1}>{item.name}</Text>
+          <Text style={{ color: p.muted }}>{countryName(item.cc)}</Text>
+        </View>
+        <Pressable onPress={onClose} hitSlop={12} style={[s.close, { backgroundColor: p.bg }]}>
+          <Ionicons name="close" size={18} color={p.muted} />
+        </Pressable>
+      </View>
+      {visit && (
+        <View style={[s.chip, { backgroundColor: p.fill }]}>
+          <Ionicons name={visit.source === 'auto' ? 'navigate' : visit.source === 'google-maps' ? 'logo-google' : 'hand-left'} size={12} color={p.accent} />
+          <Text style={{ color: p.accent, fontSize: 12, fontWeight: '600' }}>
+            {visit.source === 'auto' ? 'Détectée automatiquement' : visit.source === 'google-maps' ? 'Importée de Google Maps' : 'Ajoutée à la main'}
+          </Text>
+        </View>
+      )}
       {visit ? (
         <>
           <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -271,14 +317,12 @@ function CityCard({ item, p, bottom, onAdd, onRemove, onClose }: {
             </View>
           </View>
           <View style={s.row}>
-            <Btn label="Retirer" kind="danger" p={p} onPress={() => onRemove(visit)} />
-            <Btn label="Fermer" kind="ghost" p={p} onPress={onClose} />
+            <Btn label="Retirer de ma carte" kind="danger" p={p} onPress={() => onRemove(visit)} />
           </View>
         </>
       ) : (
         <View style={s.row}>
-          <Btn label="Ajouter à ma carte" kind="primary" p={p} onPress={() => onAdd(item as City)} />
-          <Btn label="Fermer" kind="ghost" p={p} onPress={onClose} />
+          <Btn label="J'y suis allé" kind="primary" p={p} onPress={() => onAdd(item as City)} wide />
         </View>
       )}
     </KeyboardAvoidingView>
@@ -307,7 +351,7 @@ function ListSheet({ p, visits, onPick }: { p: Pal; visits: Visit[]; onPick: (la
     for (const v of visits) (g[v.cc] ??= []).push(v);
     return Object.entries(g)
       .sort((a, b) => b[1].length - a[1].length || countryName(a[0]).localeCompare(countryName(b[0]), 'fr'))
-      .map(([cc, data]) => ({ title: countryName(cc), data: data.sort((a, b) => a.name.localeCompare(b.name, 'fr')) }));
+      .map(([cc, data]) => ({ title: `${flag(cc)}  ${countryName(cc)}`, data: data.sort((a, b) => a.name.localeCompare(b.name, 'fr')) }));
   }, [visits]);
   return (
     <View style={{ flex: 1 }}>
@@ -331,7 +375,7 @@ function ListSheet({ p, visits, onPick }: { p: Pal; visits: Visit[]; onPick: (la
           stickySectionHeadersEnabled
           renderSectionHeader={({ section }) => (
             <View style={[s.secHead, { backgroundColor: p.bg }]}>
-              <Text style={[s.label, { color: p.muted }]}>{section.title.toUpperCase()}</Text>
+              <Text style={{ color: p.ink, fontWeight: '700', fontSize: 15 }}>{section.title}</Text>
               <Text style={[s.label, { color: p.muted }]}>{section.data.length}</Text>
             </View>
           )}
@@ -509,23 +553,33 @@ function AccountSheet({ p }: { p: Pal }) {
 }
 
 const s = StyleSheet.create({
-  header: { position: 'absolute', left: 12, right: 12, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
-  brand: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
+  header: { position: 'absolute', left: 12, right: 12, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, overflow: 'hidden', gap: 10 },
+  logo: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  brand: { fontSize: 19, fontWeight: '800', letterSpacing: -0.4 },
+  pct: { fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  track: { height: 4, borderRadius: 2, overflow: 'hidden' },
+  trackFill: { height: 4, borderRadius: 2 },
   stats: { flexDirection: 'row', gap: 16 },
   statN: { fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'], textAlign: 'right' },
   statL: { fontSize: 10, letterSpacing: 0.6, textTransform: 'uppercase', textAlign: 'right' },
   loading: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20 },
-  dot: { borderRadius: 4 },
-  pin: { width: 14, height: 14, borderRadius: 7, borderWidth: 2.5 },
-  card: { position: 'absolute', left: 12, right: 12, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: 16, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 6 } },
-  cardTitle: { fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },
+  dot: { borderRadius: 5, borderWidth: 1 },
+  pinWrap: { alignItems: 'center' },
+  pin: { width: 16, height: 16, borderRadius: 8, borderWidth: 3, borderColor: '#fff', shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
+  pinLabel: { marginTop: 3, fontSize: 11, fontWeight: '700', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: 'hidden', maxWidth: 140 },
+  fab: { position: 'absolute', right: 16, width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
+  handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginBottom: 12 },
+  close: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, marginBottom: 12 },
+  card: { position: 'absolute', left: 12, right: 12, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, padding: 16, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 6 } },
+  cardTitle: { fontSize: 24, fontWeight: '800', letterSpacing: -0.3 },
   label: { fontSize: 11, letterSpacing: 0.8, fontWeight: '600', marginBottom: 4 },
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
   row: { flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap' },
-  btn: { paddingHorizontal: 16, paddingVertical: 11, borderRadius: 10 },
+  btn: { paddingHorizontal: 18, paddingVertical: 13, borderRadius: 14 },
   toast: { position: 'absolute', left: 24, right: 24, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', gap: 12, alignItems: 'center' },
-  bar: { position: 'absolute', left: 12, right: 12, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 6, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 14, shadowOffset: { width: 0, height: 4 } },
-  barBtn: { paddingVertical: 12, paddingHorizontal: 10 },
+  bar: { position: 'absolute', left: 12, right: 12, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 8, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 14, shadowOffset: { width: 0, height: 4 } },
+  barBtn: { alignItems: 'center', gap: 3, paddingVertical: 4, paddingHorizontal: 8, minWidth: 64 },
   sheetHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 18, borderBottomWidth: StyleSheet.hairlineWidth },
   sheetTitle: { fontSize: 20, fontWeight: '800' },
   search: { margin: 16, marginBottom: 6 },
