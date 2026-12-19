@@ -1,4 +1,6 @@
 import { registerRootComponent } from 'expo';
+// Background location task must be defined at startup, before any screen.
+import './src/tracking';
 
 import App from './App';
 
